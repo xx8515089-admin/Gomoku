@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>双人对战游戏大厅 Gomoku & Minesweeper</title>
+    <style>
+        :root {
+            --primary-color: #1e293b;
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --border-color: #cbd5e1;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            --shadow-hover: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: var(--primary-color);
+        }
+
+        /* Menu View Styles */
+        .menu-container {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            box-sizing: border-box;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .menu-title {
+            font-size: 2.2rem;
+            margin: 0 0 10px 0;
+            background: linear-gradient(135deg, #1e293b 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+
+        .menu-subtitle {
+            color: #64748b;
+            font-size: 1rem;
+            margin-bottom: 30px;
+        }
+
+        .menu-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .menu-card {
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .menu-card:hover {
+            border-color: #3b82f6;
+            background: #f1f5f9;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(59, 130, 246, 0.08);
+        }
+
+        .card-icon {
+            font-size: 2.5rem;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .card-text {
+            flex: 1;
+        }
+
+        .card-text h3 {
+            margin: 0 0 4px 0;
+            font-size: 1.2rem;
+            color: #0f172a;
+        }
+
+        .card-text p {
+            margin: 0;
+            font-size: 0.85rem;
+            color: #64748b;
+            line-height: 1.4;
+        }
+
+        .btn-back {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 0.9rem;
+            padding: 8px 16px;
+            width: auto !important;
+            align-self: flex-start;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            transition: background 0.3s;
+        }
+
+        .btn-back:hover {
+            background: #e2e8f0;
+        }
+
+        /* Lobby & General Styles */
+        #lobbyView {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            box-sizing: border-box;
+            animation: fadeIn 0.4s ease-out;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 {
+            margin-top: 0;
+            color: var(--primary-color);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #475569;
+            font-size: 0.9rem;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .btn-primary {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background-color: #e6b35a;
+            color: #1e293b;
+        }
+
+        .btn-secondary:hover {
+            background-color: #dca345;
+            transform: translateY(-2px);
+        }
+
+        .divider {
+            margin: 25px 0;
+            position: relative;
+            text-align: center;
+        }
+
+        .divider::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            border-top: 1px solid #cbd5e1;
+            z-index: 1;
+        }
+
+        .divider span {
+            background: white;
+            padding: 0 15px;
+            color: #64748b;
+            position: relative;
+            z-index: 2;
+        }
+
+        #statusMsg {
+            margin-top: 15px;
+            color: #ef4444;
+            font-weight: bold;
+            min-height: 24px;
+        }
+
+        /* Game View General */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100vw;
+            height: 100vh;
+            max-width: 500px;
+            gap: 20px;
+            padding: 20px;
+            box-sizing: border-box;
+            background-color: var(--bg-color);
+        }
+
+        .player-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .player-card .info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .player-card .name-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .player-card .status-row {
+            font-size: 0.9rem;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .indicator.black {
+            background: radial-gradient(circle at 30% 30%, #555, #000);
+        }
+
+        .indicator.white {
+            background: radial-gradient(circle at 30% 30%, #fff, #ccc);
+        }
+
+        .indicator.red {
+            background: radial-gradient(circle at 30% 30%, #ff8888, #ff0000);
+        }
+
+        .indicator.blue {
+            background: radial-gradient(circle at 30% 30%, #8888ff, #0000ff);
+        }
+
+        .time-badge {
+            background: #f1f5f9;
+            color: #475569;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .score-badge {
+            font-size: 0.9rem;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 6px;
+            color: white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .score-badge.red {
+            background-color: #ef4444;
+        }
+
+        .score-badge.blue {
+            background-color: #3b82f6;
+        }
+
+        .turn-text {
+            font-weight: bold;
+            transition: color 0.3s;
+            white-space: nowrap;
+        }
+
+        .turn-text.active {
+            color: #10b981;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+
+        .action-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button.small {
+            width: auto;
+            padding: 8px 16px;
+            font-size: 0.9rem;
+            border-radius: 8px;
+            background-color: #f1f5f9;
+            color: #334155;
+            box-shadow: none;
+            white-space: nowrap;
+        }
+
+        button.small:hover {
+            background-color: #e2e8f0;
+            transform: translateY(-1px);
+        }
+
+        button.small.danger {
+            background-color: #fee2e2;
+            color: #ef4444;
+        }
+
+        button.small.danger:hover {
+            background-color: #fecaca;
+        }
+
+        /* Board Area */
+        .board-container {
+            position: relative;
+            background-color: #deb887;
+            padding: 4vw;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            box-sizing: border-box;
+        }
+
+        .board-container.minesweeper {
+            background-color: #cbd5e1;
+        }
+
+        @media (min-width: 500px) {
+            .board-container {
+                padding: 20px;
+            }
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .room-badge {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            transform: scale(0.9);
+            transition: transform 0.3s;
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal h2 {
+            margin-top: 0;
+            font-size: 1.8rem;
+            color: #10b981;
+        }
+
+        .modal button {
+            background-color: #3b82f6;
+            color: white;
+            margin-top: 20px;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 480px) {
+            .game-container {
+                padding: 12px;
+                gap: 12px;
+            }
+            .player-card {
+                padding: 10px 14px;
+                border-radius: 12px;
+            }
+            .player-card .name-row {
+                font-size: 0.95rem;
+                gap: 6px;
+            }
+            .player-card .status-row {
+                font-size: 0.8rem;
+            }
+            .time-badge {
+                font-size: 0.8rem;
+                padding: 2px 6px;
+            }
+            .score-badge {
+                font-size: 0.8rem;
+                padding: 2px 6px;
+            }
+            .action-group {
+                gap: 6px;
+            }
+            button.small {
+                padding: 6px 10px;
+                font-size: 0.8rem;
+                border-radius: 6px;
+            }
+            #lobbyView {
+                padding: 24px 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Game Selection Menu -->
+    <div id="menuView" class="menu-container">
+        <h1 class="menu-title">对战游戏大厅</h1>
+        <p class="menu-subtitle">请选择您要游玩的联机对战游戏</p>
+        <div class="menu-cards">
+            <div class="menu-card" onclick="selectGame('gomoku')">
+                <div class="card-icon">🎯</div>
+                <div class="card-text">
+                    <h3>五子棋 (Gomoku)</h3>
+                    <p>经典黑白棋局对弈，五子相连即为胜者</p>
+                </div>
+            </div>
+            <div class="menu-card" onclick="selectGame('minesweeper')">
+                <div class="card-icon">💣</div>
+                <div class="card-text">
+                    <h3>双人扫雷 (Minesweeper)</h3>
+                    <p>抢占式扫雷，寻找地雷得分，触雷者获得加局</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lobby View -->
+    <div id="lobbyView" style="display: none;">
+        <button onclick="showMenu()" class="btn-back">⬅ 返回游戏选择</button>
+        <h1 id="lobbyTitle">五子棋 联机版</h1>
+
+        <div class="form-group">
+            <label>服务器地址</label>
+            <input type="text" id="serverUrl" value="wss://asp-holdings-kirk-sing.trycloudflare.com/">
+        </div>
+        <button id="createRoomBtn" class="btn-primary">创建房间</button>
+
+        <div class="divider"><span>或</span></div>
+
+        <div class="form-group">
+            <label>房间号</label>
+            <input type="number" id="roomInput" placeholder="输入房间号">
+        </div>
+        <button id="joinRoomBtn" class="btn-secondary">加入房间</button>
+
+        <div id="statusMsg"></div>
+    </div>
+
+    <!-- Gomoku Game View -->
+    <div id="gameView" class="game-container" style="display: none;">
+        <!-- Opponent Card -->
+        <div class="player-card">
+            <div class="info">
+                <div class="name-row">
+                    <div class="indicator white" id="player2Ind"></div>
+                    <span id="player2Name">对手</span>
+                    <span class="time-badge" id="player2Time">15:00</span>
+                </div>
+                <div class="status-row">
+                    <span class="turn-text" id="player2Turn">等待加入...</span>
+                </div>
+            </div>
+            <button id="restartBtn" class="small">请求重开</button>
+        </div>
+
+        <!-- Board -->
+        <div class="board-container">
+            <div class="room-badge" id="roomDisplay">房间号: --</div>
+            <canvas id="board" width="450" height="450"></canvas>
+        </div>
+
+        <!-- My Card -->
+        <div class="player-card">
+            <div class="info">
+                <div class="name-row">
+                    <div class="indicator black" id="player1Ind"></div>
+                    <span id="player1Name">我</span>
+                    <span class="time-badge" id="player1Time">15:00</span>
+                </div>
+                <div class="status-row">
+                    <span class="turn-text active" id="player1Turn">等待对手加入...</span>
+                </div>
+            </div>
+            <div class="action-group">
+                <button id="undoBtn" class="small">悔棋</button>
+                <button id="resignBtn" class="small danger">认输</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Minesweeper Game View -->
+    <div id="minesweeperGameView" class="game-container" style="display: none;">
+        <!-- Opponent Card -->
+        <div class="player-card">
+            <div class="info">
+                <div class="name-row">
+                    <div class="indicator blue" id="msPlayer2Ind"></div>
+                    <span id="msPlayer2Name">对手</span>
+                    <span class="time-badge" id="msPlayer2Time">15:00</span>
+                    <span class="score-badge blue" id="msPlayer2Score">得分: 0</span>
+                </div>
+                <div class="status-row">
+                    <span class="turn-text" id="msPlayer2Turn">等待加入...</span>
+                </div>
+            </div>
+            <button id="msRestartBtn" class="small">请求重开</button>
+        </div>
+
+        <!-- Board -->
+        <div class="board-container minesweeper">
+            <div class="room-badge" id="msRoomDisplay">房间号: --</div>
+            <canvas id="msBoard" width="450" height="450"></canvas>
+        </div>
+
+        <!-- My Card -->
+        <div class="player-card">
+            <div class="info">
+                <div class="name-row">
+                    <div class="indicator red" id="msPlayer1Ind"></div>
+                    <span id="msPlayer1Name">我</span>
+                    <span class="time-badge" id="msPlayer1Time">15:00</span>
+                    <span class="score-badge red" id="msPlayer1Score">得分: 0</span>
+                </div>
+                <div class="status-row">
+                    <span class="turn-text active" id="msPlayer1Turn">等待对手加入...</span>
+                </div>
+            </div>
+            <div class="action-group">
+                <button id="msResignBtn" class="small danger">认输</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Common Result Modal -->
+    <div class="modal-overlay" id="winModal">
+        <div class="modal">
+            <h2 id="winText">黑子获胜!</h2>
+            <button id="modalRestartBtn">再来一局</button>
+        </div>
+    </div>
+
+    <script>
+        const menuView = document.getElementById('menuView');
+        const lobbyView = document.getElementById('lobbyView');
+        const gameView = document.getElementById('gameView');
+        const minesweeperGameView = document.getElementById('minesweeperGameView');
+        
+        const lobbyTitle = document.getElementById('lobbyTitle');
+        const serverUrlInput = document.getElementById('serverUrl');
+        const createRoomBtn = document.getElementById('createRoomBtn');
+        const joinRoomBtn = document.getElementById('joinRoomBtn');
+        const roomInput = document.getElementById('roomInput');
+        const statusMsg = document.getElementById('statusMsg');
+        
+        // Gomoku DOM elements
+        const roomDisplay = document.getElementById('roomDisplay');
+        const player1Name = document.getElementById('player1Name');
+        const player2Name = document.getElementById('player2Name');
+        const player1Turn = document.getElementById('player1Turn');
+        const player2Turn = document.getElementById('player2Turn');
+        const player1Ind = document.getElementById('player1Ind');
+        const player2Ind = document.getElementById('player2Ind');
+        const canvas = document.getElementById('board');
+        const ctx = canvas.getContext('2d');
+        const restartBtn = document.getElementById('restartBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const resignBtn = document.getElementById('resignBtn');
+
+        // Minesweeper DOM elements
+        const msRoomDisplay = document.getElementById('msRoomDisplay');
+        const msPlayer1Name = document.getElementById('msPlayer1Name');
+        const msPlayer2Name = document.getElementById('msPlayer2Name');
+        const msPlayer1Turn = document.getElementById('msPlayer1Turn');
+        const msPlayer2Turn = document.getElementById('msPlayer2Turn');
+        const msPlayer1Ind = document.getElementById('msPlayer1Ind');
+        const msPlayer2Ind = document.getElementById('msPlayer2Ind');
+        const msPlayer1Score = document.getElementById('msPlayer1Score');
+        const msPlayer2Score = document.getElementById('msPlayer2Score');
+        const msCanvas = document.getElementById('msBoard');
+        const msCtx = msCanvas.getContext('2d');
+        const msRestartBtn = document.getElementById('msRestartBtn');
+        const msResignBtn = document.getElementById('msResignBtn');
+
+        // Modal elements
+        const winModal = document.getElementById('winModal');
+        const winText = document.getElementById('winText');
+        const modalRestartBtn = document.getElementById('modalRestartBtn');
+
+        // Game Configuration
+        let currentGame = 'gomoku'; // 'gomoku' or 'minesweeper'
+        
+        // Gomoku State
+        const gridSize = 15;
+        const cellSize = canvas.width / gridSize;
+        const padding = cellSize / 2;
+        let board = [];
+        let moveHistory = [];
+
+        // Minesweeper State
+        const msGridSize = 10;
+        const msCellSize = msCanvas.width / msGridSize;
+        let msMines = []; // 10x10 boolean matrix
+        let msRevealed = []; // 10x10 state matrix: 0=hidden, 1=safe, 2=mine P1, 3=mine P2
+        let scoreP1 = 0;
+        let scoreP2 = 0;
+        let minesData = null; // Sync mines coordinate array
+
+        // Multiplayer Socket State
+        let socket = null;
+        let currentRoomId = null;
+        let myPlayer = null; // 1 or 2
+        let opponentJoined = false;
+        let currentPlayer = 1;
+        let gameActive = false;
+
+        // Timer State
+        const TOTAL_TIME = 15 * 60; // 15 mins
+        const STEP_TIME = 60; // 60s
+        let myTotalTime = TOTAL_TIME;
+        let opponentTotalTime = TOTAL_TIME;
+        let stepTime = STEP_TIME;
+        let timerInterval = null;
+
+        // View Routing
+        function selectGame(game) {
+            currentGame = game;
+            menuView.style.display = 'none';
+            lobbyView.style.display = 'flex';
+            if (currentGame === 'gomoku') {
+                lobbyTitle.textContent = '五子棋 联机版';
+            } else {
+                lobbyTitle.textContent = '双人扫雷 联机版';
+            }
+        }
+
+        function showMenu() {
+            if (socket) {
+                socket.close();
+                socket = null;
+            }
+            lobbyView.style.display = 'none';
+            menuView.style.display = 'block';
+            statusMsg.textContent = '';
+        }
+
+        // Setup WebSockets
+        function connectSocket(onConnected) {
+            if (socket) socket.close();
+            statusMsg.textContent = '连接中...';
+
+            try {
+                socket = new WebSocket(serverUrlInput.value);
+            } catch (e) {
+                statusMsg.textContent = '无效的 WebSocket 地址';
+                return;
+            }
+
+            socket.onopen = () => {
+                statusMsg.textContent = '连接成功，发送请求...';
+                onConnected();
+            };
+
+            socket.onerror = () => {
+                statusMsg.textContent = 'WebSocket 错误，连接失败';
+            };
+
+            socket.onclose = () => {
+                if (gameActive && currentRoomId) {
+                    let attempts = 0;
+                    const maxAttempts = 15;
+                    
+                    if (currentGame === 'gomoku') {
+                        player1Turn.textContent = `断线重连中...`;
+                        player1Turn.className = 'turn-text';
+                    } else {
+                        msPlayer1Turn.textContent = `断线重连中...`;
+                        msPlayer1Turn.className = 'turn-text';
+                    }
+                    
+                    if (timerInterval) clearInterval(timerInterval);
+
+                    const tryReconnect = () => {
+                        if (attempts >= maxAttempts) {
+                            alert('重连失败，连接断开。');
+                            location.reload();
+                            return;
+                        }
+                        attempts++;
+                        try {
+                            const newSocket = new WebSocket(serverUrlInput.value);
+                            newSocket.onopen = () => {
+                                socket = newSocket;
+                                setupSocketListeners();
+                                newSocket.send(JSON.stringify({
+                                    type: 'reconnect',
+                                    roomId: currentRoomId,
+                                    player: myPlayer
+                                }));
+                                if (currentGame === 'gomoku') {
+                                    player1Turn.textContent = `重连成功，同步中...`;
+                                } else {
+                                    msPlayer1Turn.textContent = `重连成功，同步中...`;
+                                }
+                            };
+                            newSocket.onerror = () => {
+                                setTimeout(tryReconnect, 2000);
+                            };
+                            newSocket.onclose = socket.onclose;
+                        } catch (e) {
+                            setTimeout(tryReconnect, 2000);
+                        }
+                    };
+                    setTimeout(tryReconnect, 2000);
+                }
+            };
+
+            function setupSocketListeners() {
+                socket.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleServerMessage(data);
+                    } catch (e) {
+                        console.error('Invalid message:', event.data);
+                    }
+                };
+            }
+            setupSocketListeners();
+        }
+
+        function handleServerMessage(data) {
+            if (data.type === 'room_created') {
+                currentRoomId = data.roomId;
+                myPlayer = data.player; // 1
+                opponentJoined = false;
+                
+                // Initialize game-specific data
+                if (currentGame === 'minesweeper') {
+                    minesData = generateMines();
+                } else {
+                    minesData = null;
+                }
+                
+                showGame();
+            } else if (data.type === 'joined') {
+                currentRoomId = roomInput.value;
+                myPlayer = data.player; // 2
+                opponentJoined = true;
+                // Game selection is dynamically set on next init_game message from P1
+            } else if (data.type === 'opponent_joined') {
+                opponentJoined = true;
+                
+                // P1 syncs the game configuration to P2
+                if (myPlayer === 1) {
+                    socket.send(JSON.stringify({
+                        type: 'init_game',
+                        roomId: currentRoomId,
+                        gameMode: currentGame,
+                        mines: minesData
+                    }));
+                }
+                updateStatus();
+                alert('对手已加入房间，对局开始！');
+            } else if (data.type === 'init_game') {
+                currentGame = data.gameMode;
+                minesData = data.mines;
+                showGame();
+            } else if (data.type === 'opponent_disconnected') {
+                opponentJoined = false;
+                if (currentGame === 'gomoku') {
+                    player2Turn.textContent = '对手掉线，等待重连...';
+                    player2Turn.className = 'turn-text';
+                } else {
+                    msPlayer2Turn.textContent = '对手掉线，等待重连...';
+                    msPlayer2Turn.className = 'turn-text';
+                }
+                if (timerInterval) clearInterval(timerInterval);
+            } else if (data.type === 'reconnected') {
+                opponentJoined = true;
+                startTimer();
+                updateStatus();
+                alert('对手重连恢复！');
+            } else if (data.type === 'make_move') {
+                if (data.game === 'minesweeper') {
+                    const r = data.row;
+                    const c = data.col;
+                    if (data.clickType === 'mine') {
+                        msRevealed[r][c] = currentPlayer === 1 ? 2 : 3;
+                        if (currentPlayer === 1) scoreP1++;
+                        else scoreP2++;
+                        drawMinesweeperBoard();
+                        checkMinesweeperWin();
+                    } else {
+                        revealSafeCells(r, c);
+                        currentPlayer = currentPlayer === 1 ? 2 : 1;
+                        stepTime = STEP_TIME;
+                        drawMinesweeperBoard();
+                        startTimer();
+                        updateStatus();
+                    }
+                } else {
+                    // Gomoku move
+                    board[data.row][data.col] = currentPlayer;
+                    moveHistory.push({ row: data.row, col: data.col });
+                    drawBoard();
+                    checkWinAndToggle(data.row, data.col);
+                }
+            } else if (data.type === 'restart_game') {
+                alert('对手重新开始了游戏！');
+                if (currentGame === 'gomoku') {
+                    resetBoardData();
+                } else {
+                    // P2 clears and waits for P1 to re-generate mines
+                    if (myPlayer === 1) {
+                        minesData = generateMines();
+                        socket.send(JSON.stringify({
+                            type: 'init_game',
+                            roomId: currentRoomId,
+                            gameMode: currentGame,
+                            mines: minesData
+                        }));
+                    }
+                    resetMinesweeperData();
+                }
+            } else if (data.type === 'error') {
+                statusMsg.textContent = data.message;
+            } else if (data.type === 'opponent_left') {
+                alert('对局被解散：对手已离开房间！');
+                location.reload();
+            } else if (data.type === 'room_disbanded') {
+                alert(data.message || '房主已解散房间');
+                location.reload();
+            } else if (data.type === 'undo_request') {
+                if (confirm('对手请求悔棋，是否同意？')) {
+                    socket.send(JSON.stringify({ type: 'undo_response', roomId: currentRoomId, agreed: true }));
+                    executeUndo();
+                } else {
+                    socket.send(JSON.stringify({ type: 'undo_response', roomId: currentRoomId, agreed: false }));
+                }
+            } else if (data.type === 'undo_response') {
+                if (data.agreed) {
+                    alert('对手同意了悔棋！');
+                    executeUndo();
+                } else {
+                    alert('对手拒绝了你的悔棋请求。');
+                }
+            } else if (data.type === 'resign') {
+                alert('对手已认输，恭喜你获胜！');
+                gameActive = false;
+                if (timerInterval) clearInterval(timerInterval);
+            }
+        }
+
+        createRoomBtn.addEventListener('click', () => {
+            connectSocket(() => {
+                socket.send(JSON.stringify({ type: 'create_room' }));
+            });
+        });
+
+        joinRoomBtn.addEventListener('click', () => {
+            if (!roomInput.value) {
+                statusMsg.textContent = '请输入房间号';
+                return;
+            }
+            connectSocket(() => {
+                socket.send(JSON.stringify({ type: 'join_room', roomId: roomInput.value }));
+            });
+        });
+
+        function showGame() {
+            lobbyView.style.display = 'none';
+            menuView.style.display = 'none';
+            winModal.classList.remove('active');
+
+            if (currentGame === 'gomoku') {
+                gameView.style.display = 'flex';
+                minesweeperGameView.style.display = 'none';
+                roomDisplay.textContent = '房间号: ' + currentRoomId;
+
+                if (myPlayer === 1) {
+                    player1Name.textContent = '我 (黑子)';
+                    player2Name.textContent = '对手 (白子)';
+                    player1Ind.className = 'indicator black';
+                    player2Ind.className = 'indicator white';
+                } else {
+                    player1Name.textContent = '我 (白子)';
+                    player2Name.textContent = '对手 (黑子)';
+                    player1Ind.className = 'indicator white';
+                    player2Ind.className = 'indicator black';
+                }
+                resetBoardData();
+            } else {
+                gameView.style.display = 'none';
+                minesweeperGameView.style.display = 'flex';
+                msRoomDisplay.textContent = '房间号: ' + currentRoomId;
+
+                if (myPlayer === 1) {
+                    msPlayer1Name.textContent = '我 (红队)';
+                    msPlayer2Name.textContent = '对手 (蓝队)';
+                    msPlayer1Ind.className = 'indicator red';
+                    msPlayer2Ind.className = 'indicator blue';
+                } else {
+                    msPlayer1Name.textContent = '我 (蓝队)';
+                    msPlayer2Name.textContent = '对手 (红队)';
+                    msPlayer1Ind.className = 'indicator blue';
+                    msPlayer2Ind.className = 'indicator red';
+                }
+                resetMinesweeperData();
+            }
+        }
+
+        // --- GOMOKU LOGIC ---
+        function resetBoardData() {
+            board = Array(gridSize).fill(null).map(() => Array(gridSize).fill(0));
+            moveHistory = [];
+            currentPlayer = 1;
+            gameActive = true;
+
+            myTotalTime = TOTAL_TIME;
+            opponentTotalTime = TOTAL_TIME;
+            stepTime = STEP_TIME;
+
+            updateTimeDisplay();
+            startTimer();
+            updateStatus();
+            drawBoard();
+        }
+
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = 'rgba(52, 73, 94, 0.4)';
+            ctx.lineWidth = 1;
+
+            for (let i = 0; i < gridSize; i++) {
+                ctx.beginPath();
+                ctx.moveTo(padding, padding + i * cellSize);
+                ctx.lineTo(canvas.width - padding, padding + i * cellSize);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(padding + i * cellSize, padding);
+                ctx.lineTo(padding + i * cellSize, canvas.height - padding);
+                ctx.stroke();
+            }
+
+            const dots = [[3, 3], [11, 3], [3, 11], [11, 11], [7, 7]];
+            ctx.fillStyle = 'rgba(52, 73, 94, 0.8)';
+            dots.forEach(([x, y]) => {
+                ctx.beginPath();
+                ctx.arc(padding + x * cellSize, padding + y * cellSize, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            for (let row = 0; row < gridSize; row++) {
+                for (let col = 0; col < gridSize; col++) {
+                    if (board[row][col] !== 0) {
+                        drawPiece(row, col, board[row][col]);
+                    }
+                }
+            }
+        }
+
+        function drawPiece(row, col, player) {
+            const x = padding + col * cellSize;
+            const y = padding + row * cellSize;
+            const radius = cellSize / 2 - 2;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            if (player === 1) {
+                const gradient = ctx.createRadialGradient(x - radius / 3, y - radius / 3, radius / 5, x, y, radius);
+                gradient.addColorStop(0, '#555');
+                gradient.addColorStop(1, '#000');
+                ctx.fillStyle = gradient;
+            } else {
+                const gradient = ctx.createRadialGradient(x - radius / 3, y - radius / 3, radius / 5, x, y, radius);
+                gradient.addColorStop(0, '#fff');
+                gradient.addColorStop(1, '#ccc');
+                ctx.fillStyle = gradient;
+            }
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = 2;
+            ctx.shadowOffsetY = 2;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function handleMove(event) {
+            if (!gameActive || !opponentJoined || currentPlayer !== myPlayer) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = (event.clientX - rect.left) * (canvas.width / rect.width);
+            const y = (event.clientY - rect.top) * (canvas.height / rect.height);
+            const col = Math.round((x - padding) / cellSize);
+            const row = Math.round((y - padding) / cellSize);
+            
+            if (row >= 0 && row < gridSize && col >= 0 && col < gridSize && board[row][col] === 0) {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify({ type: 'make_move', roomId: currentRoomId, game: 'gomoku', row: row, col: col }));
+                }
+                board[row][col] = currentPlayer;
+                moveHistory.push({ row: row, col: col });
+                drawBoard();
+                checkWinAndToggle(row, col);
+            }
+        }
+
+        function checkWinAndToggle(row, col) {
+            if (checkGomokuWinCondition(row, col)) {
+                gameActive = false;
+                if (timerInterval) clearInterval(timerInterval);
+                winText.textContent = currentPlayer === 1 ? '黑子获胜! 🎉' : '白子获胜! 🎉';
+                winModal.classList.add('active');
+            } else {
+                currentPlayer = currentPlayer === 1 ? 2 : 1;
+                stepTime = STEP_TIME;
+                startTimer();
+                updateStatus();
+            }
+        }
+
+        function checkGomokuWinCondition(r, c) {
+            const player = board[r][c];
+            const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+            for (let [dr, dc] of dirs) {
+                let count = 1;
+                for (let i = 1; i < 5; i++) {
+                    const nr = r + dr * i, nc = c + dc * i;
+                    if (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize && board[nr][nc] === player) count++;
+                    else break;
+                }
+                for (let i = 1; i < 5; i++) {
+                    const nr = r - dr * i, nc = c - dc * i;
+                    if (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize && board[nr][nc] === player) count++;
+                    else break;
+                }
+                if (count >= 5) return true;
+            }
+            return false;
+        }
+
+        function executeUndo() {
+            if (moveHistory.length > 0) {
+                const lastMove = moveHistory.pop();
+                board[lastMove.row][lastMove.col] = 0;
+                currentPlayer = currentPlayer === 1 ? 2 : 1;
+                gameActive = true;
+                stepTime = STEP_TIME;
+                startTimer();
+                updateStatus();
+                drawBoard();
+            }
+        }
+
+        // --- MINESWEEPER LOGIC ---
+        function generateMines() {
+            const mines = [];
+            const cells = [];
+            for (let r = 0; r < msGridSize; r++) {
+                for (let c = 0; c < msGridSize; c++) {
+                    cells.push([r, c]);
+                }
+            }
+            // Shuffle
+            for (let i = cells.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cells[i], cells[j]] = [cells[j], cells[i]];
+            }
+            for (let i = 0; i < 20; i++) {
+                mines.push(cells[i]);
+            }
+            return mines;
+        }
+
+        function resetMinesweeperData() {
+            msRevealed = Array(msGridSize).fill(null).map(() => Array(msGridSize).fill(0));
+            msMines = Array(msGridSize).fill(null).map(() => Array(msGridSize).fill(false));
+            
+            if (myPlayer === 1 && !minesData) {
+                minesData = generateMines();
+            }
+            
+            if (minesData) {
+                minesData.forEach(([r, c]) => {
+                    msMines[r][c] = true;
+                });
+            }
+
+            scoreP1 = 0;
+            scoreP2 = 0;
+            currentPlayer = 1;
+            gameActive = true;
+
+            myTotalTime = TOTAL_TIME;
+            opponentTotalTime = TOTAL_TIME;
+            stepTime = STEP_TIME;
+
+            updateTimeDisplay();
+            startTimer();
+            updateStatus();
+            drawMinesweeperBoard();
+        }
+
+        function countAdjacentMines(row, col) {
+            let count = 0;
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    const nr = row + dr, nc = col + dc;
+                    if (nr >= 0 && nr < msGridSize && nc >= 0 && nc < msGridSize && msMines[nr][nc]) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        function revealSafeCells(row, col) {
+            if (row < 0 || row >= msGridSize || col < 0 || col >= msGridSize) return;
+            if (msRevealed[row][col] !== 0) return;
+            if (msMines[row][col]) return;
+
+            msRevealed[row][col] = 1;
+
+            if (countAdjacentMines(row, col) === 0) {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        revealSafeCells(row + dr, col + dc);
+                    }
+                }
+            }
+        }
+
+        function drawMinesweeperBoard() {
+            msCtx.clearRect(0, 0, msCanvas.width, msCanvas.height);
+            
+            for (let r = 0; r < msGridSize; r++) {
+                for (let c = 0; c < msGridSize; c++) {
+                    const x = c * msCellSize;
+                    const y = r * msCellSize;
+                    const state = msRevealed[r][c];
+
+                    if (state === 0) {
+                        // Hidden (3D raised cell)
+                        msCtx.fillStyle = '#cbd5e1';
+                        msCtx.fillRect(x, y, msCellSize, msCellSize);
+                        
+                        msCtx.strokeStyle = '#f8fafc';
+                        msCtx.lineWidth = 2;
+                        msCtx.beginPath();
+                        msCtx.moveTo(x, y + msCellSize);
+                        msCtx.lineTo(x, y);
+                        msCtx.lineTo(x + msCellSize, y);
+                        msCtx.stroke();
+                        
+                        msCtx.strokeStyle = '#94a3b8';
+                        msCtx.beginPath();
+                        msCtx.moveTo(x, y + msCellSize);
+                        msCtx.lineTo(x + msCellSize, y + msCellSize);
+                        msCtx.lineTo(x + msCellSize, y);
+                        msCtx.stroke();
+                    } else if (state === 1) {
+                        // Revealed Safe
+                        msCtx.fillStyle = '#f1f5f9';
+                        msCtx.fillRect(x, y, msCellSize, msCellSize);
+                        msCtx.strokeStyle = '#cbd5e1';
+                        msCtx.lineWidth = 1;
+                        msCtx.strokeRect(x, y, msCellSize, msCellSize);
+
+                        const count = countAdjacentMines(r, c);
+                        if (count > 0) {
+                            msCtx.font = 'bold 18px Courier New';
+                            msCtx.textAlign = 'center';
+                            msCtx.textBaseline = 'middle';
+                            const colors = ['#2563eb', '#16a34a', '#dc2626', '#7c3aed', '#b91c1c', '#0891b2', '#0f172a', '#64748b'];
+                            msCtx.fillStyle = colors[count - 1] || '#000';
+                            msCtx.fillText(count, x + msCellSize / 2, y + msCellSize / 2);
+                        }
+                    } else if (state === 2 || state === 3) {
+                        // Mine Found
+                        msCtx.fillStyle = '#f8fafc';
+                        msCtx.fillRect(x, y, msCellSize, msCellSize);
+                        msCtx.strokeStyle = '#cbd5e1';
+                        msCtx.lineWidth = 1;
+                        msCtx.strokeRect(x, y, msCellSize, msCellSize);
+
+                        const flagColor = state === 2 ? '#ef4444' : '#3b82f6';
+                        const cX = x + msCellSize / 2;
+                        const cY = y + msCellSize / 2;
+
+                        // Draw Flag Shape
+                        msCtx.fillStyle = '#64748b';
+                        msCtx.fillRect(cX - 2, cY - 14, 4, 28);
+                        
+                        msCtx.fillStyle = flagColor;
+                        msCtx.beginPath();
+                        msCtx.moveTo(cX + 2, cY - 14);
+                        msCtx.lineTo(cX + 14, cY - 7);
+                        msCtx.lineTo(cX + 2, cY);
+                        msCtx.fill();
+
+                        msCtx.fillStyle = '#64748b';
+                        msCtx.fillRect(cX - 8, cY + 11, 16, 3);
+                    }
+                }
+            }
+        }
+
+        function handleMinesweeperClick(event) {
+            if (!gameActive || !opponentJoined || currentPlayer !== myPlayer) return;
+
+            const rect = msCanvas.getBoundingClientRect();
+            const x = (event.clientX - rect.left) * (msCanvas.width / rect.width);
+            const y = (event.clientY - rect.top) * (msCanvas.height / rect.height);
+            
+            const col = Math.floor(x / msCellSize);
+            const row = Math.floor(y / msCellSize);
+
+            if (row >= 0 && row < msGridSize && col >= 0 && col < msGridSize && msRevealed[row][col] === 0) {
+                const isMine = msMines[row][col];
+                if (isMine) {
+                    msRevealed[row][col] = currentPlayer === 1 ? 2 : 3;
+                    if (currentPlayer === 1) scoreP1++;
+                    else scoreP2++;
+
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        socket.send(JSON.stringify({
+                            type: 'make_move',
+                            roomId: currentRoomId,
+                            game: 'minesweeper',
+                            clickType: 'mine',
+                            row: row,
+                            col: col
+                        }));
+                    }
+                    drawMinesweeperBoard();
+                    checkMinesweeperWin();
+                } else {
+                    revealSafeCells(row, col);
+                    currentPlayer = currentPlayer === 1 ? 2 : 1;
+                    stepTime = STEP_TIME;
+
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        socket.send(JSON.stringify({
+                            type: 'make_move',
+                            roomId: currentRoomId,
+                            game: 'minesweeper',
+                            clickType: 'safe',
+                            row: row,
+                            col: col
+                        }));
+                    }
+                    drawMinesweeperBoard();
+                    startTimer();
+                    updateStatus();
+                }
+            }
+        }
+
+        function checkMinesweeperWin() {
+            const totalFound = scoreP1 + scoreP2;
+            if (totalFound === 20) {
+                gameActive = false;
+                if (timerInterval) clearInterval(timerInterval);
+
+                let winner = '';
+                if (scoreP1 > scoreP2) {
+                    winner = myPlayer === 1 ? '你赢了！🎉 红队找到了更多的雷！' : '蓝队败了... 😢 红队找到了更多的雷！';
+                } else if (scoreP2 > scoreP1) {
+                    winner = myPlayer === 2 ? '你赢了！🎉 蓝队找到了更多的雷！' : '红队败了... 😢 蓝队找到了更多的雷！';
+                } else {
+                    winner = '平局！🤝 双方找到地雷数量相同。';
+                }
+                winText.textContent = winner;
+                winModal.classList.add('active');
+            } else {
+                // Keep same player turn on mine click
+                stepTime = STEP_TIME;
+                startTimer();
+                updateStatus();
+            }
+        }
+
+        function updateMinesweeperUI() {
+            if (myPlayer === 1) {
+                document.getElementById('msPlayer1Score').textContent = '得分: ' + scoreP1;
+                document.getElementById('msPlayer2Score').textContent = '得分: ' + scoreP2;
+            } else {
+                document.getElementById('msPlayer1Score').textContent = '得分: ' + scoreP2;
+                document.getElementById('msPlayer2Score').textContent = '得分: ' + scoreP1;
+            }
+        }
+
+        // --- GLOBAL TIMERS & UI STACK ---
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function updateTimeDisplay() {
+            if (currentGame === 'gomoku') {
+                document.getElementById('player1Time').textContent = formatTime(myTotalTime);
+                document.getElementById('player2Time').textContent = formatTime(opponentTotalTime);
+            } else {
+                document.getElementById('msPlayer1Time').textContent = formatTime(myTotalTime);
+                document.getElementById('msPlayer2Time').textContent = formatTime(opponentTotalTime);
+            }
+            if (opponentJoined && gameActive) updateStatus();
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!gameActive || !opponentJoined) {
+                    clearInterval(timerInterval);
+                    return;
+                }
+                stepTime--;
+                if (currentPlayer === myPlayer) myTotalTime--;
+                else opponentTotalTime--;
+                
+                updateTimeDisplay();
+
+                if (stepTime <= 0 || (currentPlayer === myPlayer && myTotalTime <= 0)) {
+                    clearInterval(timerInterval);
+                    if (currentPlayer === myPlayer) {
+                        if (socket && socket.readyState === WebSocket.OPEN) {
+                            socket.send(JSON.stringify({ type: 'resign', roomId: currentRoomId }));
+                        }
+                        gameActive = false;
+                        alert("你已超时，自动认输");
+                    }
+                }
+            }, 1000);
+        }
+
+        function updateStatus() {
+            const undo = document.getElementById('undoBtn');
+            if (currentGame === 'gomoku') {
+                if (!opponentJoined) {
+                    player1Turn.textContent = '等待对手加入...';
+                    player1Turn.className = 'turn-text';
+                    player2Turn.textContent = '未加入';
+                    player2Turn.className = 'turn-text';
+                    undo.disabled = true;
+                    undo.style.opacity = '0.5';
+                    return;
+                }
+                if (currentPlayer === myPlayer) {
+                    player1Turn.textContent = `你的回合 (${stepTime}s)`;
+                    player1Turn.className = 'turn-text active';
+                    player2Turn.textContent = '等待中...';
+                    player2Turn.className = 'turn-text';
+                    undo.disabled = true;
+                    undo.style.opacity = '0.5';
+                } else {
+                    player1Turn.textContent = '等待对手...';
+                    player1Turn.className = 'turn-text';
+                    player2Turn.textContent = `思考中 (${stepTime}s)`;
+                    player2Turn.className = 'turn-text active';
+                    if (moveHistory.length > 0) {
+                        undo.disabled = false;
+                        undo.style.opacity = '1';
+                    } else {
+                        undo.disabled = true;
+                        undo.style.opacity = '0.5';
+                    }
+                }
+            } else {
+                updateMinesweeperUI();
+                if (!opponentJoined) {
+                    msPlayer1Turn.textContent = '等待对手加入...';
+                    msPlayer1Turn.className = 'turn-text';
+                    msPlayer2Turn.textContent = '未加入';
+                    msPlayer2Turn.className = 'turn-text';
+                    return;
+                }
+                if (currentPlayer === myPlayer) {
+                    msPlayer1Turn.textContent = `你的回合 (${stepTime}s)`;
+                    msPlayer1Turn.className = 'turn-text active';
+                    msPlayer2Turn.textContent = '等待中...';
+                    msPlayer2Turn.className = 'turn-text';
+                } else {
+                    msPlayer1Turn.textContent = '等待对手...';
+                    msPlayer1Turn.className = 'turn-text';
+                    msPlayer2Turn.textContent = `思考中 (${stepTime}s)`;
+                    msPlayer2Turn.className = 'turn-text active';
+                }
+            }
+        }
+
+        function requestRestart() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'restart_game', roomId: currentRoomId }));
+            }
+            if (currentGame === 'gomoku') {
+                resetBoardData();
+            } else {
+                if (myPlayer === 1) {
+                    minesData = generateMines();
+                    socket.send(JSON.stringify({
+                        type: 'init_game',
+                        roomId: currentRoomId,
+                        gameMode: currentGame,
+                        mines: minesData
+                    }));
+                } else {
+                    minesData = null; // Guest waits for P1's init_game response
+                }
+                resetMinesweeperData();
+            }
+        }
+
+        canvas.addEventListener('click', handleMove);
+        msCanvas.addEventListener('click', handleMinesweeperClick);
+
+        restartBtn.addEventListener('click', requestRestart);
+        msRestartBtn.addEventListener('click', requestRestart);
+        modalRestartBtn.addEventListener('click', () => {
+            winModal.classList.remove('active');
+            requestRestart();
+        });
+
+        undoBtn.addEventListener('click', () => {
+            if (!gameActive || !opponentJoined || moveHistory.length === 0) return;
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'undo_request', roomId: currentRoomId }));
+            }
+        });
+
+        resignBtn.addEventListener('click', () => {
+            if (!gameActive || !opponentJoined) return;
+            if (confirm('确定认输吗？')) {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify({ type: 'resign', roomId: currentRoomId }));
+                }
+                gameActive = false;
+                if (timerInterval) clearInterval(timerInterval);
+                alert('你认输了！');
+            }
+        });
+
+        msResignBtn.addEventListener('click', () => {
+            if (!gameActive || !opponentJoined) return;
+            if (confirm('确定认输吗？')) {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify({ type: 'resign', roomId: currentRoomId }));
+                }
+                gameActive = false;
+                if (timerInterval) clearInterval(timerInterval);
+                alert('你认输了！');
+            }
+        });
+    </script>
+</body>
+
+</html>

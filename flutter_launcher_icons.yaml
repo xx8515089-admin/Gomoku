@@ -1,0 +1,13 @@
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/images/512-logo.png"
+  web:
+    generate: true
+    image_path: "assets/images/512-logo.png"
+  windows:
+    generate: true
+    image_path: "assets/images/512-logo.png"
+  macos:
+    generate: true
+    image_path: "assets/images/512-logo.png"

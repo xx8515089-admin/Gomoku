@@ -1,0 +1,25 @@
+<view class="container">
+  <view class="title">五子棋 联机版</view>
+  
+  <view class="form-group">
+    <view class="label">服务器地址:</view>
+    <input class="input" value="{{serverUrl}}" bindinput="onUrlInput" />
+  </view>
+
+  <button class="btn primary" bindtap="createRoom">创建房间</button>
+
+  <view class="divider">
+    <view class="line"></view>
+    <view class="text">或</view>
+    <view class="line"></view>
+  </view>
+
+  <view class="form-group">
+    <view class="label">房间号:</view>
+    <input class="input" type="number" value="{{roomId}}" bindinput="onRoomInput" placeholder="输入房间号" />
+  </view>
+
+  <button class="btn secondary" bindtap="joinRoom">加入房间</button>
+
+  <view class="status">{{statusMessage}}</view>
+</view>
