@@ -405,6 +405,156 @@ class ChessEngine {
     return moves;
   }
 
+  static bool isForbiddenBlindCapture(ChessPiece piece, ChessPiece? target) {
+    return target != null &&
+        target.color == piece.color &&
+        target.type == ChessPieceType.king;
+  }
+
+  static List<ChessPosition> getBlindMovesForPiece(
+    List<List<ChessPiece?>> board,
+    int r,
+    int c, {
+    bool Function(int row, int col)? isHidden,
+    bool preventSelfCheck = true,
+  }) {
+    final piece = board[r][c];
+    if (piece == null) return const [];
+
+    final rawMoves = <ChessPosition>[];
+    if (piece.type == ChessPieceType.king) {
+      const offsets = [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ];
+      rawMoves.addAll(
+        offsets
+            .map((offset) => ChessPosition(r + offset[0], c + offset[1]))
+            .where((move) {
+              if (move.row < 0 ||
+                  move.row >= 10 ||
+                  move.col < 0 ||
+                  move.col >= 9) {
+                return false;
+              }
+              final target = board[move.row][move.col];
+              return !isForbiddenBlindCapture(piece, target);
+            }),
+      );
+    } else {
+      rawMoves.addAll(
+        getPseudoLegalMovesForPiece(board, r, c, canCaptureOwn: true).where((
+          move,
+        ) {
+          final target = board[move.row][move.col];
+          return !isForbiddenBlindCapture(piece, target);
+        }),
+      );
+    }
+
+    if (!preventSelfCheck) {
+      return rawMoves;
+    }
+
+    return rawMoves.where((move) {
+      final target = board[move.row][move.col];
+      if (target != null &&
+          target.color != piece.color &&
+          target.type == ChessPieceType.king) {
+        return true;
+      }
+      return !wouldLeaveBlindKingInCheck(
+        board,
+        ChessPosition(r, c),
+        move,
+        piece.color,
+        isHidden: isHidden,
+      );
+    }).toList();
+  }
+
+  static bool wouldLeaveBlindKingInCheck(
+    List<List<ChessPiece?>> board,
+    ChessPosition from,
+    ChessPosition to,
+    ChessColor movingColor, {
+    bool Function(int row, int col)? isHidden,
+  }) {
+    final movingPiece = board[from.row][from.col];
+    if (movingPiece == null) return false;
+
+    final simulatedBoard = copyBoard(board);
+    simulatedBoard[to.row][to.col] = movingPiece;
+    simulatedBoard[from.row][from.col] = null;
+    final originalHidden = isHidden ?? (_, _) => false;
+    bool simulatedHidden(int row, int col) {
+      if ((row == from.row && col == from.col) ||
+          (row == to.row && col == to.col)) {
+        return false;
+      }
+      return originalHidden(row, col);
+    }
+
+    final opponentColor = movingColor == ChessColor.red
+        ? ChessColor.black
+        : ChessColor.red;
+
+    return findBlindCheckedKingPosition(
+          simulatedBoard,
+          opponentColor,
+          isHidden: simulatedHidden,
+        ) !=
+        null;
+  }
+
+  static ChessPosition? findBlindCheckedKingPosition(
+    List<List<ChessPiece?>> board,
+    ChessColor attackingColor, {
+    bool Function(int row, int col)? isHidden,
+  }) {
+    final defendingColor = attackingColor == ChessColor.red
+        ? ChessColor.black
+        : ChessColor.red;
+    final isPieceHidden = isHidden ?? (_, _) => false;
+
+    ChessPosition? kingPosition;
+    for (var row = 0; row < 10; row++) {
+      for (var col = 0; col < 9; col++) {
+        if (isPieceHidden(row, col)) continue;
+        final piece = board[row][col];
+        if (piece != null &&
+            piece.type == ChessPieceType.king &&
+            piece.color == defendingColor) {
+          kingPosition = ChessPosition(row, col);
+          break;
+        }
+      }
+      if (kingPosition != null) break;
+    }
+    if (kingPosition == null) return null;
+
+    for (var row = 0; row < 10; row++) {
+      for (var col = 0; col < 9; col++) {
+        if (isPieceHidden(row, col)) continue;
+        final piece = board[row][col];
+        if (piece == null || piece.color != attackingColor) continue;
+        final moves = getBlindMovesForPiece(
+          board,
+          row,
+          col,
+          isHidden: isHidden,
+          preventSelfCheck: false,
+        );
+        if (moves.contains(kingPosition)) {
+          return kingPosition;
+        }
+      }
+    }
+    return null;
+  }
+
   // Check if the King of a specific color is under attack
   static bool isKingInCheck(ChessColor color, List<List<ChessPiece?>> board) {
     // Find King's position

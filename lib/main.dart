@@ -6,6 +6,7 @@ import 'network_service.dart';
 import 'models/match_record.dart';
 import 'pages/main_navigation_page.dart';
 import 'services/match_record_store.dart';
+import 'widgets/chess_voice_service.dart';
 import 'widgets/custom_toast.dart';
 
 void main() {
@@ -406,6 +407,7 @@ class _GamePageState extends State<GamePage> {
             _timer?.cancel();
             _pauseGameDurationTimer();
             _gameLogic.gameActive = false;
+            ChessVoiceService.announceGomokuWin();
             setState(() {}); // Rebuild to show winning highlight
             Timer(const Duration(milliseconds: 1500), () {
               if (mounted) {
@@ -626,6 +628,7 @@ class _GamePageState extends State<GamePage> {
         _timer?.cancel();
         _pauseGameDurationTimer();
         _gameLogic.gameActive = false;
+        ChessVoiceService.announceGomokuWin();
         setState(() {}); // Rebuild to show winning highlight
         Timer(const Duration(milliseconds: 1500), () {
           if (mounted) {

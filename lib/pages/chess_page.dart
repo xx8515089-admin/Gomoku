@@ -5,6 +5,7 @@ import 'dart:math';
 import '../chess/chess_piece.dart';
 import '../chess/chess_level.dart';
 import '../chess/chess_engine.dart';
+import '../chess/blind_chess_turn.dart';
 import '../chess/chess_board.dart';
 import '../widgets/custom_toast.dart';
 import '../widgets/chess_voice_service.dart';
@@ -91,6 +92,8 @@ class _ChessPageState extends State<ChessPage>
   bool _autoRotate = false; // Auto rotate board for face-to-face play
   bool _isFlipped = false; // Manual board rotation state
   Set<String> _blindHiddenPositions = {};
+  BlindChessTurnState _blindTurnState = const BlindChessTurnState();
+  final List<BlindChessTurnState> _blindTurnStateHistory = [];
 
   // Endgame Configuration
   ChessLevel? _activeEndgameLevel;
@@ -144,6 +147,9 @@ class _ChessPageState extends State<ChessPage>
 
         // Handle player chess clocks in offline mode
         if (_currentMode != GameMode.onlinePlayer) {
+          if (_isBlindChessMode && !_blindColorsAssigned) {
+            return;
+          }
           if (_turn == ChessColor.red) {
             if (_redSecondsRemaining > 0) {
               _redSecondsRemaining--;
@@ -350,6 +356,11 @@ class _ChessPageState extends State<ChessPage>
 
     widget.networkService!.onUndoRequest = () {
       if (mounted) {
+        if (_isOnlineBlindChess) {
+          widget.networkService!.sendUndoResponse(false);
+          CustomToast.showInfo(context, '盲翻模式不能悔棋');
+          return;
+        }
         showDialog(
           context: context,
           barrierDismissible: false,
@@ -395,6 +406,10 @@ class _ChessPageState extends State<ChessPage>
     widget.networkService!.onUndoResponse = (agreed) {
       if (mounted) {
         if (agreed) {
+          if (_isOnlineBlindChess) {
+            CustomToast.showInfo(context, '盲翻模式不能悔棋');
+            return;
+          }
           CustomToast.showSuccess(context, '对手同意了你的悔棋请求！');
           _executeOnlineUndo();
         } else {
@@ -457,6 +472,7 @@ class _ChessPageState extends State<ChessPage>
           blindHiddenHistory,
           gameOver,
           gameOverResult,
+          syncExtras,
         ) {
           if (mounted) {
             final wasGameOver = _isGameOver;
@@ -476,6 +492,12 @@ class _ChessPageState extends State<ChessPage>
                 moveHistoryLog: moveHistoryLog,
                 blindHiddenPositions: blindHiddenPositions,
                 blindHiddenHistory: blindHiddenHistory,
+                blindTurnState: BlindChessTurnState.fromWire(
+                  syncExtras?['blindTurnState'],
+                ),
+                blindTurnStateHistory: _blindTurnStateList(
+                  syncExtras?['blindTurnStateHistory'],
+                ),
                 gameOver: gameOver,
                 gameOverResult: gameOverResult,
               );
@@ -537,6 +559,7 @@ class _ChessPageState extends State<ChessPage>
     _validMoves = [];
     _history.clear();
     _blindHiddenHistory.clear();
+    _resetBlindTurnState();
     _blindHiddenPositions = _isOnlineBlindChess
         ? _hiddenPositionsForBoard(board)
         : <String>{};
@@ -572,10 +595,11 @@ class _ChessPageState extends State<ChessPage>
   }
 
   Map<String, dynamic> _buildSyncPayload() {
+    final canSyncUndoHistory = !_isOnlineBlindChess;
     return {
       'board': _boardToWire(_board),
       'turn': _turn.index,
-      'history': _history.map(_boardToWire).toList(),
+      'history': canSyncUndoHistory ? _history.map(_boardToWire).toList() : [],
       'lastMoveFrom': _lastMoveFrom == null
           ? null
           : {'row': _lastMoveFrom!.row, 'col': _lastMoveFrom!.col},
@@ -588,16 +612,26 @@ class _ChessPageState extends State<ChessPage>
               'row': _checkedKingPosition!.row,
               'col': _checkedKingPosition!.col,
             },
-      'turnHistory': _turnHistory.map((t) => t.index).toList(),
-      'redChecksHistory': List<int>.from(_redChecksHistory),
-      'blackChecksHistory': List<int>.from(_blackChecksHistory),
+      'turnHistory': canSyncUndoHistory
+          ? _turnHistory.map((t) => t.index).toList()
+          : <int>[],
+      'redChecksHistory': canSyncUndoHistory
+          ? List<int>.from(_redChecksHistory)
+          : <int>[],
+      'blackChecksHistory': canSyncUndoHistory
+          ? List<int>.from(_blackChecksHistory)
+          : <int>[],
       'redConsecutiveChecks': _redConsecutiveChecks,
       'blackConsecutiveChecks': _blackConsecutiveChecks,
       'moveHistoryLog': List<String>.from(_moveHistoryLog),
       'blindHiddenPositions': _sortedHiddenPositions(_blindHiddenPositions),
-      'blindHiddenHistory': _blindHiddenHistory
-          .map(_sortedHiddenPositions)
-          .toList(),
+      'blindHiddenHistory': canSyncUndoHistory
+          ? _blindHiddenHistory.map(_sortedHiddenPositions).toList()
+          : <List<String>>[],
+      'blindTurnState': _blindTurnState.toWire(),
+      'blindTurnStateHistory': canSyncUndoHistory
+          ? _blindTurnStateHistory.map((state) => state.toWire()).toList()
+          : <Map<String, dynamic>>[],
       'gameOver': _isGameOver,
       'gameOverResult': _gameOverResult,
     };
@@ -647,6 +681,11 @@ class _ChessPageState extends State<ChessPage>
     return value.map((entry) => List<String>.from(entry as List)).toList();
   }
 
+  List<BlindChessTurnState>? _blindTurnStateList(Object? value) {
+    if (value is! List) return null;
+    return value.map(BlindChessTurnState.fromWire).toList();
+  }
+
   void _applySyncedStateFromPayload(Map<String, dynamic> payload) {
     final boardData = payload['board'];
     if (boardData is! List) {
@@ -668,6 +707,10 @@ class _ChessPageState extends State<ChessPage>
       moveHistoryLog: _stringList(payload['moveHistoryLog']),
       blindHiddenPositions: _stringList(payload['blindHiddenPositions']),
       blindHiddenHistory: _stringListMatrix(payload['blindHiddenHistory']),
+      blindTurnState: BlindChessTurnState.fromWire(payload['blindTurnState']),
+      blindTurnStateHistory: _blindTurnStateList(
+        payload['blindTurnStateHistory'],
+      ),
       gameOver: payload['gameOver'] as bool?,
       gameOverResult: payload['gameOverResult'] as String?,
     );
@@ -688,6 +731,8 @@ class _ChessPageState extends State<ChessPage>
     required List<String>? moveHistoryLog,
     required List<String>? blindHiddenPositions,
     required List<List<String>>? blindHiddenHistory,
+    required BlindChessTurnState? blindTurnState,
+    required List<BlindChessTurnState>? blindTurnStateHistory,
     required bool? gameOver,
     required String? gameOverResult,
   }) {
@@ -695,6 +740,7 @@ class _ChessPageState extends State<ChessPage>
 
     _history.clear();
     _blindHiddenHistory.clear();
+    _blindTurnStateHistory.clear();
     for (var index = 0; index < historyData.length; index++) {
       final histBoardData = historyData[index];
       if (histBoardData is List) {
@@ -708,9 +754,13 @@ class _ChessPageState extends State<ChessPage>
         blindHiddenHistory.map((positions) => Set<String>.of(positions)),
       );
     }
+    _blindTurnStateHistory.addAll(
+      blindTurnStateHistory ?? const <BlindChessTurnState>[],
+    );
 
     final safeTurn = turnVal.clamp(0, ChessColor.values.length - 1).toInt();
     _turn = ChessColor.values[safeTurn];
+    _setBlindTurnState(blindTurnState ?? const BlindChessTurnState());
     _lastMoveFrom = _positionFromWire(lastMoveFrom);
     _lastMoveTo = _positionFromWire(lastMoveTo);
     _checkedKingPosition = _positionFromWire(checkedKingPosition);
@@ -758,6 +808,10 @@ class _ChessPageState extends State<ChessPage>
   }
 
   void _executeOnlineUndo() {
+    if (_isBlindChessMode) {
+      CustomToast.showInfo(context, '盲翻模式不能悔棋');
+      return;
+    }
     if (_history.isEmpty) return;
     setState(() {
       final prevBoard = _history.removeLast();
@@ -766,6 +820,7 @@ class _ChessPageState extends State<ChessPage>
         _blindHiddenPositions = _blindHiddenHistory.removeLast();
       }
       _turn = _turnHistory.removeLast();
+      _restoreBlindTurnStateForUndo();
       _redConsecutiveChecks = _redChecksHistory.removeLast();
       _blackConsecutiveChecks = _blackChecksHistory.removeLast();
       _selectedPosition = null;
@@ -805,6 +860,9 @@ class _ChessPageState extends State<ChessPage>
       moveHistoryLog: payload['moveHistoryLog'] as List<String>,
       blindHiddenPositions: payload['blindHiddenPositions'] as List<String>,
       blindHiddenHistory: payload['blindHiddenHistory'] as List<List<String>>,
+      blindTurnState: payload['blindTurnState'] as Map<String, dynamic>,
+      blindTurnStateHistory:
+          payload['blindTurnStateHistory'] as List<Map<String, dynamic>>,
       gameOver: payload['gameOver'] as bool,
       gameOverResult: payload['gameOverResult'] as String,
     );
@@ -843,7 +901,7 @@ class _ChessPageState extends State<ChessPage>
 
   void _handleTimeout() {
     if (_isGameOver || !_opponentJoined) return;
-    if (_turn == _playerColor) {
+    if (_isMyOnlineTurn) {
       _turnTimer?.cancel();
       setState(() {
         _isGameOver = true;
@@ -1005,6 +1063,7 @@ class _ChessPageState extends State<ChessPage>
       _validMoves = [];
       _history.clear();
       _blindHiddenHistory.clear();
+      _resetBlindTurnState();
       _turnHistory.clear();
       _redChecksHistory.clear();
       _blackChecksHistory.clear();
@@ -1071,6 +1130,7 @@ class _ChessPageState extends State<ChessPage>
       _validMoves = [];
       _history.clear();
       _blindHiddenHistory.clear();
+      _resetBlindTurnState();
       _blindHiddenPositions = <String>{};
       _turnHistory.clear();
       _redChecksHistory.clear();
@@ -1114,6 +1174,7 @@ class _ChessPageState extends State<ChessPage>
       _validMoves = [];
       _history.clear();
       _blindHiddenHistory.clear();
+      _resetBlindTurnState();
       _blindHiddenPositions = <String>{};
       _turnHistory.clear();
       _redChecksHistory.clear();
@@ -1184,6 +1245,10 @@ class _ChessPageState extends State<ChessPage>
 
   // Handle Undo (悔棋)
   void _executeUndo() {
+    if (_isBlindChessMode) {
+      CustomToast.showInfo(context, '盲翻模式不能悔棋');
+      return;
+    }
     if (_isAILoading || _history.isEmpty) return;
 
     final isAIMode =
@@ -1227,6 +1292,7 @@ class _ChessPageState extends State<ChessPage>
           _blindHiddenPositions = _blindHiddenHistory.removeLast();
         }
         _turn = _turnHistory.removeLast();
+        _restoreBlindTurnStateForUndo();
 
         _redConsecutiveChecks = _redChecksHistory.removeLast();
         _blackConsecutiveChecks = _blackChecksHistory.removeLast();
@@ -1300,8 +1366,34 @@ class _ChessPageState extends State<ChessPage>
     return false;
   }
 
+  ChessPosition? _findBlindCheckedKingAfterAction(ChessColor preferredColor) {
+    final preferredCheck = ChessEngine.findBlindCheckedKingPosition(
+      _board,
+      preferredColor,
+      isHidden: _isBlindHidden,
+    );
+    if (preferredCheck != null) {
+      return preferredCheck;
+    }
+
+    return ChessEngine.findBlindCheckedKingPosition(
+      _board,
+      BlindChessTurnState.opposite(preferredColor),
+      isHidden: _isBlindHidden,
+    );
+  }
+
   bool get _isBlindChessMode =>
       _currentMode == GameMode.blindChess || _isOnlineBlindChess;
+
+  bool get _blindColorsAssigned => _blindTurnState.colorsAssigned;
+
+  bool get _isMyOnlineTurn {
+    if (_isOnlineBlindChess) {
+      return _blindTurnState.activePlayer == (widget.myPlayer ?? 1);
+    }
+    return _turn == _playerColor;
+  }
 
   bool get _isLocalTwoPlayerMode {
     return _currentMode == GameMode.doublePlayer ||
@@ -1315,9 +1407,49 @@ class _ChessPageState extends State<ChessPage>
         _blindHiddenPositions.contains(_blindKey(row, col));
   }
 
+  void _resetBlindTurnState() {
+    _blindTurnState = const BlindChessTurnState();
+    _blindTurnStateHistory.clear();
+  }
+
+  void _syncTurnToBlindActiveColor() {
+    final activeColor = _blindTurnState.activeColor;
+    if (activeColor != null) {
+      _turn = activeColor;
+    }
+  }
+
+  void _updateLocalBlindPlayerColor() {
+    if (!_isOnlineBlindChess) {
+      return;
+    }
+    final localColor = _blindTurnState.colorForPlayer(widget.myPlayer ?? 1);
+    if (localColor != null) {
+      _playerColor = localColor;
+    }
+  }
+
+  void _setBlindTurnState(BlindChessTurnState state) {
+    _blindTurnState = state;
+    _syncTurnToBlindActiveColor();
+    _updateLocalBlindPlayerColor();
+  }
+
+  void _restoreBlindTurnStateForUndo() {
+    if (!_isBlindChessMode) {
+      return;
+    }
+    _setBlindTurnState(
+      _blindTurnStateHistory.isNotEmpty
+          ? _blindTurnStateHistory.removeLast()
+          : const BlindChessTurnState(),
+    );
+  }
+
   void _recordCurrentStateForUndo() {
     _history.add(ChessEngine.copyBoard(_board));
     _blindHiddenHistory.add(Set<String>.of(_blindHiddenPositions));
+    _blindTurnStateHistory.add(_blindTurnState);
     _turnHistory.add(_turn);
     _redChecksHistory.add(_redConsecutiveChecks);
     _blackChecksHistory.add(_blackConsecutiveChecks);
@@ -1389,7 +1521,7 @@ class _ChessPageState extends State<ChessPage>
         CustomToast.showInfo(context, '等待对手加入中...');
         return;
       }
-      if (_turn != _playerColor) {
+      if (!_isMyOnlineTurn) {
         CustomToast.showInfo(context, '等待对手行棋...');
         return;
       }
@@ -1431,6 +1563,7 @@ class _ChessPageState extends State<ChessPage>
 
   void _handleBlindChessTap(int row, int col) {
     final clickedPiece = _board[row][col];
+    final activeColor = _blindTurnState.activeColor;
 
     if (_validMoves.any((pos) => pos.row == row && pos.col == col)) {
       _applyBlindMove(_selectedPosition!, ChessPosition(row, col));
@@ -1442,14 +1575,17 @@ class _ChessPageState extends State<ChessPage>
       return;
     }
 
-    if (clickedPiece != null && clickedPiece.color == _turn) {
+    if (clickedPiece != null &&
+        activeColor != null &&
+        clickedPiece.color == activeColor &&
+        !_isBlindHidden(row, col)) {
       setState(() {
         _selectedPosition = ChessPosition(row, col);
-        _validMoves = ChessEngine.getPseudoLegalMovesForPiece(
+        _validMoves = ChessEngine.getBlindMovesForPiece(
           _board,
           row,
           col,
-          canCaptureOwn: true,
+          isHidden: _isBlindHidden,
         );
       });
       return;
@@ -1468,23 +1604,33 @@ class _ChessPageState extends State<ChessPage>
     }
 
     _recordCurrentStateForUndo();
-    final currentTurn = _turn;
+    final actingPlayer = _blindTurnState.activePlayer;
+    ChessPosition? checkedKingPosition;
     setState(() {
+      _setBlindTurnState(_blindTurnState.assignFromFlip(piece.color));
+      final actingColor =
+          _blindTurnState.colorForPlayer(actingPlayer) ?? piece.color;
       _blindHiddenPositions.remove(_blindKey(row, col));
       _selectedPosition = null;
       _validMoves = [];
       _lastMoveFrom = null;
       _lastMoveTo = ChessPosition(row, col);
-      _checkedKingPosition = null;
       _moveHistoryLog.add(
-        '${currentTurn == ChessColor.red ? "红方" : "黑方"}: 翻开 ${piece.displayName}',
+        '${actingColor == ChessColor.red ? "红方" : "黑方"}: 翻开 ${piece.displayName}',
       );
-      _turn = currentTurn == ChessColor.red ? ChessColor.black : ChessColor.red;
+      checkedKingPosition = _findBlindCheckedKingAfterAction(piece.color);
+      _checkedKingPosition = checkedKingPosition;
+      _setBlindTurnState(_blindTurnState.advance());
       if (_autoRotate) {
         _isFlipped = _turn == ChessColor.black;
       }
     });
+    if (checkedKingPosition != null) {
+      ChessVoiceService.announceCheck();
+      CustomToast.showInfo(context, '将 军！');
+    }
     if (_currentMode == GameMode.onlinePlayer) {
+      _startTurnTimer();
       _sendSyncState();
     }
   }
@@ -1494,9 +1640,34 @@ class _ChessPageState extends State<ChessPage>
     if (piece == null || _isBlindHidden(from.row, from.col)) {
       return;
     }
+    final activeColor = _blindTurnState.activeColor;
+    if (activeColor == null || piece.color != activeColor) {
+      return;
+    }
 
     final target = _board[to.row][to.col];
+    final legalMoves = ChessEngine.getBlindMovesForPiece(
+      _board,
+      from.row,
+      from.col,
+      isHidden: _isBlindHidden,
+    );
+    if (!legalMoves.contains(to)) {
+      setState(() {
+        _selectedPosition = null;
+        _validMoves = [];
+      });
+      return;
+    }
+    if (ChessEngine.isForbiddenBlindCapture(piece, target)) {
+      setState(() {
+        _selectedPosition = null;
+        _validMoves = [];
+      });
+      return;
+    }
     _recordCurrentStateForUndo();
+    ChessPosition? checkedKingPosition;
 
     setState(() {
       _board[to.row][to.col] = piece;
@@ -1507,7 +1678,6 @@ class _ChessPageState extends State<ChessPage>
       _validMoves = [];
       _lastMoveFrom = from;
       _lastMoveTo = to;
-      _checkedKingPosition = null;
 
       final prefix = piece.color == ChessColor.red ? '红方' : '黑方';
       final targetText = target == null ? '' : '，吃掉 ${target.displayName}';
@@ -1524,12 +1694,19 @@ class _ChessPageState extends State<ChessPage>
         return;
       }
 
-      _turn = _turn == ChessColor.red ? ChessColor.black : ChessColor.red;
+      checkedKingPosition = _findBlindCheckedKingAfterAction(piece.color);
+      _checkedKingPosition = checkedKingPosition;
+      _setBlindTurnState(_blindTurnState.advance());
       if (_autoRotate) {
         _isFlipped = _turn == ChessColor.black;
       }
     });
+    if (checkedKingPosition != null && !_isGameOver) {
+      ChessVoiceService.announceCheck();
+      CustomToast.showInfo(context, '将 军！');
+    }
     if (_currentMode == GameMode.onlinePlayer) {
+      _startTurnTimer();
       _sendSyncState();
     }
   }
@@ -1924,7 +2101,7 @@ class _ChessPageState extends State<ChessPage>
         result: _chessMatchResult(),
         detail: _gameOverResult,
         durationSeconds: _gameDurationSeconds,
-        moves: _history.length,
+        moves: _moveHistoryLog.length,
       ),
     );
   }
@@ -2545,11 +2722,21 @@ class _ChessPageState extends State<ChessPage>
     String redName = '';
     String blackName = '';
     if (_isLocalTwoPlayerMode) {
-      redName = '红方';
-      blackName = '黑方';
+      if (_currentMode == GameMode.blindChess && !_blindColorsAssigned) {
+        redName = '红方待定';
+        blackName = '黑方待定';
+      } else {
+        redName = '红方';
+        blackName = '黑方';
+      }
     } else if (_currentMode == GameMode.onlinePlayer) {
-      redName = _playerColor == ChessColor.red ? '我' : '对手';
-      blackName = _playerColor == ChessColor.black ? '我' : '对手';
+      if (_isOnlineBlindChess && !_blindColorsAssigned) {
+        redName = '红方待定';
+        blackName = '黑方待定';
+      } else {
+        redName = _playerColor == ChessColor.red ? '我' : '对手';
+        blackName = _playerColor == ChessColor.black ? '我' : '对手';
+      }
     } else if (_currentMode == GameMode.aiBattle) {
       redName = _playerColor == ChessColor.red ? '你' : 'AI 铁将';
       blackName = _playerColor == ChessColor.black ? '你' : 'AI 铁将';
@@ -2562,7 +2749,7 @@ class _ChessPageState extends State<ChessPage>
     String redTimeStr = '';
     String blackTimeStr = '';
     if (_currentMode == GameMode.onlinePlayer) {
-      if (!_opponentJoined) {
+      if (!_opponentJoined || (_isOnlineBlindChess && !_blindColorsAssigned)) {
         redTimeStr = '--:--';
         blackTimeStr = '--:--';
       } else {
@@ -2580,12 +2767,17 @@ class _ChessPageState extends State<ChessPage>
     }
 
     // 3. Determine active flags
-    final isRedActive = _currentMode == GameMode.onlinePlayer
-        ? (_opponentJoined && _turn == ChessColor.red)
-        : (_turn == ChessColor.red);
-    final isBlackActive = _currentMode == GameMode.onlinePlayer
-        ? (_opponentJoined && _turn == ChessColor.black)
-        : (_turn == ChessColor.black);
+    final isBlindPendingColor = _isBlindChessMode && !_blindColorsAssigned;
+    final isRedActive = isBlindPendingColor
+        ? false
+        : (_currentMode == GameMode.onlinePlayer
+              ? (_opponentJoined && _turn == ChessColor.red)
+              : (_turn == ChessColor.red));
+    final isBlackActive = isBlindPendingColor
+        ? false
+        : (_currentMode == GameMode.onlinePlayer
+              ? (_opponentJoined && _turn == ChessColor.black)
+              : (_turn == ChessColor.black));
 
     // 4. Mode dynamic subtext/title
     String gameTitle = '象棋 · 经典对局';
@@ -3046,8 +3238,9 @@ class _ChessPageState extends State<ChessPage>
                 bgColor: const Color(0xFF1E1C2F),
                 textColor: const Color(0xFFB0B0C0),
                 onTap: _currentMode == GameMode.onlinePlayer
-                    ? ((!_isGameOver &&
-                              _turn != _playerColor &&
+                    ? ((!_isOnlineBlindChess &&
+                              !_isGameOver &&
+                              !_isMyOnlineTurn &&
                               _history.isNotEmpty &&
                               _opponentJoined)
                           ? () {
@@ -3056,6 +3249,7 @@ class _ChessPageState extends State<ChessPage>
                             }
                           : null)
                     : (!_isAILoading &&
+                              !_isBlindChessMode &&
                               (_isLocalTwoPlayerMode
                                   ? _history.isNotEmpty
                                   : _history.length >= 2)
@@ -3293,6 +3487,7 @@ class _ChessPageState extends State<ChessPage>
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF12111E),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -3301,7 +3496,7 @@ class _ChessPageState extends State<ChessPage>
         return StatefulBuilder(
           builder: (context, setSheetState) {
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24.0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

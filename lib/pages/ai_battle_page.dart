@@ -5,6 +5,7 @@ import '../board_widget.dart';
 import '../game_logic.dart';
 import '../models/match_record.dart';
 import '../services/match_record_store.dart';
+import '../widgets/chess_voice_service.dart';
 import '../widgets/custom_toast.dart';
 import 'main_navigation_page.dart';
 
@@ -153,6 +154,7 @@ class _AIBattlePageState extends State<AIBattlePage> {
       if (_gameLogic.checkWin(row, col)) {
         _gameLogic.gameActive = false;
         _pauseGameDurationTimer();
+        ChessVoiceService.announceGomokuWin();
         setState(() {}); // Rebuild board to display winning line highlight
         Timer(const Duration(milliseconds: 1500), () {
           if (mounted) {
@@ -195,6 +197,7 @@ class _AIBattlePageState extends State<AIBattlePage> {
           if (_gameLogic.checkWin(aiMove.row, aiMove.col)) {
             _gameLogic.gameActive = false;
             _pauseGameDurationTimer();
+            ChessVoiceService.announceGomokuWin();
             setState(() {}); // Rebuild board to display winning line highlight
             Timer(const Duration(milliseconds: 1500), () {
               if (mounted) {

@@ -47,6 +47,7 @@ class NetworkService {
     List<List<String>>? blindHiddenHistory,
     bool? gameOver,
     String? gameOverResult,
+    Map<String, dynamic>? syncExtras,
   )?
   onSyncStateReceived;
   Function(String message, int senderPlayer)? onChatReceived;
@@ -261,6 +262,7 @@ class NetworkService {
                 : null,
             data['gameOver'] as bool?,
             data['gameOverResult'] as String?,
+            Map<String, dynamic>.from(data as Map),
           );
           break;
         case 'chat':
@@ -365,6 +367,8 @@ class NetworkService {
     List<String>? moveHistoryLog,
     List<String>? blindHiddenPositions,
     List<List<String>>? blindHiddenHistory,
+    Map<String, dynamic>? blindTurnState,
+    List<Map<String, dynamic>>? blindTurnStateHistory,
     bool? gameOver,
     String? gameOverResult,
   }) {
@@ -385,6 +389,8 @@ class NetworkService {
       'moveHistoryLog': moveHistoryLog,
       'blindHiddenPositions': blindHiddenPositions,
       'blindHiddenHistory': blindHiddenHistory,
+      'blindTurnState': blindTurnState,
+      'blindTurnStateHistory': blindTurnStateHistory,
       'gameOver': gameOver,
       'gameOverResult': gameOverResult,
     });

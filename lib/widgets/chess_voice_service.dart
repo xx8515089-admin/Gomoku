@@ -3,6 +3,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 class ChessVoiceService {
   static final FlutterTts _flutterTts = FlutterTts();
+  static const gomokuWinAnnouncement = "五子连心天下无双";
   static bool _isInitialized = false;
   static bool _isEnabled = true; // User can toggle voice in UI if desired
 
@@ -12,12 +13,12 @@ class ChessVoiceService {
     try {
       // Set language to Chinese
       await _flutterTts.setLanguage("zh-CN");
-      
+
       // Set default parameters
       await _flutterTts.setSpeechRate(0.55);
       await _flutterTts.setVolume(1.0);
       await _flutterTts.setPitch(1.0);
-      
+
       _isInitialized = true;
       if (kDebugMode) {
         print("ChessVoiceService initialized successfully.");
@@ -39,7 +40,7 @@ class ChessVoiceService {
   // Speak a text string safely
   static Future<void> speak(String text) async {
     if (!_isEnabled) return;
-    
+
     // Lazy initialization
     if (!_isInitialized) {
       await init();
@@ -82,5 +83,9 @@ class ChessVoiceService {
 
   static void announceWinner(String winnerName) {
     speak("$winnerName胜利");
+  }
+
+  static void announceGomokuWin() {
+    speak(gomokuWinAnnouncement);
   }
 }
